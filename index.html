@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en" id="html-tag">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Shopping Diary</title>
+    <!-- External Libraries for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #6200ee;
+            --primary-light: #9e47ff;
+            --primary-dark: #0400ba;
+            --secondary-color: #03dac6;
+            --background: #f5f5f5;
+            --surface: #ffffff;
+            --error: #b00020;
+            --on-primary: #ffffff;
+            --on-secondary: #000000;
+            --on-background: #000000;
+            --on-surface: #000000;
+            --on-error: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--background); color: var(--on-background); min-height: 100vh; display: flex; flex-direction: column; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; width: 100%; flex: 1; display: flex; flex-direction: column; }
+        .page { flex: 1; display: none; }
+        .page.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+        h1 { color: var(--primary-color); margin-bottom: 15px; }
+        .page > h1 { text-align: center; display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 20px; }
+        .page-icon { font-size: 32px; line-height: 1; vertical-align: middle; }
+        h2, h3 { color: var(--primary-color); margin-bottom: 15px; }
+        .btn { background-color: var(--primary-color); color: var(--on-primary); border: none; padding: 12px 20px; border-radius: 8px; font-size: 16px; cursor: pointer; text-align: center; text-decoration: none; display: inline-block; margin: 5px 0; transition: all 0.3s ease; width: 100%; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .btn:hover { background-color: var(--primary-dark); transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+        .btn-secondary { background-color: var(--secondary-color); color: var(--on-secondary); }
+        .btn-secondary:hover { background-color: #00b4a0; }
+        .btn-outline { background-color: transparent; border: 1px solid var(--primary-color); color: var(--primary-color); }
+        .btn-outline:hover { background-color: rgba(98, 0, 238, 0.1); }
+        .btn-danger { background-color: var(--error); color: var(--on-error); }
+        .btn-danger:hover { background-color: #8c001a; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 500; }
+        input, select, textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; transition: border 0.3s; }
+        input:focus, select:focus, textarea:focus { border-color: var(--primary-color); outline: none; box-shadow: 0 0 0 2px rgba(98, 0, 238, 0.2); }
+        .card { background-color: var(--surface); border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); padding: 20px; margin-bottom: 20px; transition: all 0.3s ease; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+        #settings-page .card label, #settings-page .card p { font-size: 18px; }
+        .add-item-card.hidden { display: none; }
+        .home-card { height: 120px; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; }
+        .home-card i { font-size: 40px; margin-bottom: 10px; color: var(--primary-color); }
+        .home-card h3 { margin: 0; color: var(--primary-color); text-align: center; }
+        .home-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .home-actions { display: flex; gap: 10px; align-items: center; }
+        .home-actions .btn-secondary { flex-grow: 1; }
+        .calculator-card { background: linear-gradient(135deg, #ff9a9e, #fad0c4); color: #333; padding: 20px; border-radius: 12px; margin-bottom: 15px; }
+        .calculator-title { font-size: 18px; font-weight: bold; margin-bottom: 15px; color: #333; text-align: center; }
+        .calculator-result { background: rgba(255,255,255,0.7); padding: 15px; border-radius: 8px; margin-top: 15px; font-weight: bold; }
+        .calculator-result-item { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .calculator-result-total { border-top: 1px solid #ccc; padding-top: 10px; margin-top: 10px; font-size: 18px; }
+        .item-list, .data-list { margin-top: 20px; }
+        .item, .data-item { display: flex; align-items: center; padding: 15px; border-bottom: 1px solid #eee; position: relative; }
+        .item:last-child, .data-item:last-child { border-bottom: none; }
+        .item-checkbox { margin-right: 15px; }
+        .item-details { flex: 1; display: flex; align-items: center; }
+        .item-name, .data-item-name { flex: 1; font-weight: 500; }
+        .item-price, .data-item-price { flex-shrink: 0; color: var(--primary-color); font-weight: bold; margin-left: 10px; }
+        .item-price { text-align: right; margin-right: 15px; cursor: pointer; }
+        .item-actions { display: flex; gap: 10px; }
+        .icon-btn { background: none; border: none; font-size: 20px; cursor: pointer; padding: 5px; color: #666; }
+        .icon-btn.delete { color: var(--error); }
+        .icon-btn.edit { color: var(--primary-color); }
+        .delete-data-item { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity 0.2s ease-in-out; }
+        .data-item:hover .delete-data-item { opacity: 1; }
+        .grand-total-box { background: linear-gradient(135deg, #03dac6, #018786); color: white; padding: 15px; border-radius: 8px; text-align: center; margin: 20px 0; }
+        .grand-total-label { font-size: 16px; margin-bottom: 5px; }
+        .grand-total-amount { font-size: 28px; font-weight: bold; }
+        .empty-state { text-align: center; padding: 40px 20px; color: #666; }
+        .empty-state i { font-size: 50px; color: #ccc; margin-bottom: 20px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background-color: var(--surface); padding: 20px; border-radius: 12px; width: 90%; max-width: 400px; animation: modalFadeIn 0.3s ease; }
+        @keyframes modalFadeIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-actions { display: flex; justify-content: flex-end; margin-top: 20px; }
+        .total-display-box { text-align: center; padding: 20px; margin-bottom: 20px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .total-display-label { font-size: 16px; color: #666; margin-bottom: 5px; }
+        .total-display-amount { font-size: 38px; font-weight: bold; color: var(--primary-color); }
+        .data-list-container { max-height: 325px; overflow-y: auto; border-radius: 12px; background: white; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .stats-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .yearly-stat-box { color: #333; border-radius: 12px; padding: 15px; text-align: center; transition: transform 0.3s ease, box-shadow 0.3s ease; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .yearly-stat-box:hover { transform: translateY(-3px); box-shadow: 0 6px 12px rgba(0,0,0,0.12); }
+        .stat-title { font-size: 14px; font-weight: bold; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-size: 24px; font-weight: bold; margin: 10px 0; }
+        .chart-container { min-height: 250px; margin: 20px 0; background: white; border-radius: 12px; padding: 15px; padding-top: 50px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); position: relative; display: flex; justify-content: flex-start; gap: 4px; align-items: flex-end; overflow-x: auto; padding-bottom: 30px; }
+        .chart-title { position: absolute; top: 15px; left: 15px; font-size: 16px; font-weight: bold; color: #6200ee; }
+        .chart-placeholder { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: #666; font-size: 16px; }
+        .chart-bar-wrapper { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; opacity: 0; animation: slideUpFadeIn 0.5s ease-out forwards; }
+        @keyframes slideUpFadeIn { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .chart-bar { width: 100%; border-radius: 5px 5px 0 0; position: relative; transform-origin: bottom; animation: grow-bar 1s ease-out forwards; }
+        @keyframes grow-bar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+        .chart-bar::before { content: attr(data-value); position: absolute; top: -22px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--primary-dark); font-weight: bold; opacity: 1; }
+        .chart-label { font-size: 12px; text-align: center; margin-top: 5px; font-weight: 500; position: absolute; bottom: 5px; width: 100%; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background-color: #333; color: white; padding: 10px 20px; border-radius: 8px; z-index: 2000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+        .toast.show { opacity: 1; }
+        .item-list.card-style { background-color: var(--surface); border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); padding: 5px 20px; margin-top: 0; margin-bottom: 20px; }
+        
+        /* PIN Page Redesign */
+        .pin-page-container {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            padding: 20px;
+        }
+        .pin-card {
+            background: var(--surface);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+            animation: floatIn 0.5s ease-out forwards;
+        }
+        @keyframes floatIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pin-card h1 {
+            color: var(--primary-color);
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        .pin-card p {
+            color: #666;
+            margin-bottom: 25px;
+        }
+        .pin-card label {
+            color: var(--primary-color);
+            font-weight: 500;
+            text-align: left;
+        }
+        .pin-card input, .pin-card select {
+            background: #f0eaff;
+            border: 1px solid var(--primary-light);
+        }
+        .pin-card .btn {
+            background-color: var(--primary-color);
+            color: var(--on-primary);
+            font-weight: bold;
+            margin-top: 10px;
+        }
+         #pin-entry-page #entered-pin {
+            font-size: 28px;
+            text-align: center;
+            letter-spacing: 10px;
+            font-weight: bold;
+            padding-left: 20px; /* To align placeholder correctly */
+            background-color: #f0eaff;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- PIN Setup / Entry -->
+        <div id="pin-setup-page" class="page">
+             <div class="pin-page-container">
+                <div class="pin-card">
+                    <h1 data-translate="setup_title">🔐 Set Up Your Diary</h1>
+                    <p data-translate="setup_subtitle">First, let's secure your diary with a PIN and set your preferences.</p>
+                    <div class="form-group"><label for="setup-language" data-translate="language">Language</label><select id="setup-language"></select></div>
+                    <div class="form-group"><label for="setup-currency" data-translate="currency">Default Currency</label><select id="setup-currency"></select></div>
+                    <div class="form-group"><label for="new-pin" data-translate="enter_pin">Enter 4-digit PIN</label><input type="password" id="new-pin" maxlength="4" inputmode="numeric" required></div>
+                    <div class="form-group"><label for="confirm-pin" data-translate="confirm_pin">Confirm PIN</label><input type="password" id="confirm-pin" maxlength="4" inputmode="numeric" required></div>
+                    <div id="pin-error" class="error-message" style="display: none; color: var(--error); margin-bottom: 10px; background: white; padding: 10px; border-radius: 8px;"></div>
+                    <button id="set-pin-btn" class="btn" data-translate="set_pin_start">Set PIN & Start</button>
+                </div>
+            </div>
+        </div>
+        <div id="pin-entry-page" class="page">
+             <div class="pin-page-container">
+                <div class="pin-card">
+                    <h1 data-translate="pin_entry_title">Enter Your PIN</h1><p data-translate="pin_entry_subtitle">Please enter your 4-digit PIN.</p>
+                    <div class="form-group"><label for="entered-pin" data-translate="pin_label">PIN</label><input type="password" id="entered-pin" maxlength="4" inputmode="numeric" required></div>
+                    <div id="pin-entry-error" class="error-message" style="display: none; color: var(--error); margin-bottom: 10px;"></div>
+                    <button id="enter-pin-btn" class="btn" data-translate="unlock_btn">Unlock</button>
+                    <button id="reset-pin-from-entry" class="btn btn-danger" style="margin-top: 20px;" data-translate="forgot_pin_btn">Forgot/Reset PIN</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Home Page -->
+        <div id="home-page" class="page">
+            <h1 style="display: flex; align-items: center; justify-content: center;">
+                <span style="font-size: 32px; margin-right: 12px;">🛍️</span>
+                <span data-translate="app_title">Shopping Diary</span>
+            </h1>
+            <p style="text-align: center; margin-bottom: 20px;" data-translate="app_subtitle">Track your shopping expenses easily.</p>
+            <div class="home-cards">
+                <div class="card home-card" id="nav-shopping-list"><i>🛒</i><h3 data-translate="shopping_list">Shopping List</h3></div>
+                <div class="card home-card" id="nav-day-shopping"><i>☀️</i><h3 data-translate="day_shopping">Day Shopping</h3></div>
+                <div class="card home-card" id="nav-month-shopping"><i>📅</i><h3 data-translate="month_shopping">Month Shopping</h3></div>
+                <div class="card home-card" id="nav-years-shopping"><i>📊</i><h3 data-translate="years_shopping">Years Shopping</h3></div>
+            </div>
+            <div class="calculator-card">
+                <div class="calculator-title" data-translate="calculator_title">Shopping Calculator</div>
+                <div class="form-group"><label for="original-price" data-translate="original_price">Original Price</label><input type="number" id="original-price" step="0.01" min="0" placeholder="0.00"></div>
+                <div class="form-group"><label for="discount-percent" data-translate="discount_percent">Discount (%)</label><input type="number" id="discount-percent" step="1" min="0" placeholder="0"></div>
+                <div class="form-group"><label for="gst-percent" data-translate="gst_percent">GST (%)</label><input type="number" id="gst-percent" step="1" min="0" placeholder="0"></div>
+                <button id="calculate-btn" class="btn" data-translate="calculate_btn">Calculate</button>
+                <div class="calculator-result" id="calculator-result" style="display: none;">
+                    <div class="calculator-result-item"><span data-translate="original_price_res">Original Price:</span><span id="calc-original">$0.00</span></div>
+                    <div class="calculator-result-item"><span data-translate="discount_res">Discount:</span><span id="calc-discount">-$0.00</span></div>
+                    <div class="calculator-result-item"><span data-translate="subtotal_res">Subtotal:</span><span id="calc-subtotal">$0.00</span></div>
+                    <div class="calculator-result-item"><span data-translate="gst_res">GST:</span><span id="calc-gst">+$0.00</span></div>
+                    <div class="calculator-result-item calculator-result-total"><span data-translate="total_price_res">Total Price:</span><span id="calc-total">$0.00</span></div>
+                </div>
+            </div>
+            <div class="home-actions">
+                <button id="nav-share" class="btn btn-secondary" data-translate="share_app_btn">📤 Share App</button>
+                <button id="nav-settings" class="btn btn-outline" style="width: auto; padding: 12px 16px;">⚙️</button>
+            </div>
+        </div>
+
+        <!-- Shopping List Page -->
+        <div id="shopping-list-page" class="page">
+            <h1><span class="page-icon">🛒</span><span data-translate="shopping_list">Shopping List</span></h1>
+            <div id="add-item-card" class="card add-item-card">
+                <h3 data-translate="add_new_item">Add New Item</h3>
+                <div class="form-group"><label for="item-name" data-translate="item_name">Item Name</label><input type="text" id="item-name" placeholder="e.g. Milk, Bread" required></div>
+                <div class="form-group"><label for="item-price" data-translate="price">Price</label><div style="display: flex;"><select id="item-currency" style="width: 100px; margin-right: 10px;"></select><input type="number" id="item-price" step="0.01" min="0" placeholder="0.00" required></div></div>
+                <div class="form-group"><label for="item-notes" data-translate="notes_optional">Notes (optional)</label><textarea id="item-notes" placeholder="Any additional details..."></textarea></div>
+                <button id="add-item-btn" class="btn" data-translate="add_item_btn">Add Item</button>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0;">
+                <h3 style="margin-bottom: 10px;" data-translate="your_items">Your Items</h3>
+                <button id="toggle-add-item-btn" class="btn btn-outline" style="width: auto; padding: 8px 12px; margin-bottom: 10px;" data-translate="hide_form_btn">Hide Form</button>
+            </div>
+            <div id="shopping-items-list" class="item-list"></div>
+            <div id="grand-total-container" style="display: none;">
+                <div class="grand-total-box">
+                    <div class="grand-total-label" data-translate="grand_total">Grand Total</div>
+                    <div class="grand-total-amount" id="grand-total-amount">0.00</div>
+                </div>
+                <button id="save-items-btn" class="btn btn-secondary" style="margin-top: 10px;" data-translate="save_checked_items_btn">Save Checked Items</button>
+                <button id="clear-all-btn" class="btn btn-danger" style="margin-top: 10px;" data-translate="clear_all_items_btn">Clear All Items</button>
+            </div>
+        </div>
+
+        <!-- Data Pages -->
+        <div id="day-shopping-page" class="page"><h1><span class="page-icon">☀️</span><span data-translate="day_shopping">Day Shopping</span></h1><div id="day-shopping-content"></div></div>
+        <div id="month-shopping-page" class="page"><h1><span class="page-icon">📅</span><span data-translate="month_shopping">Month Shopping</span></h1><div id="month-shopping-content"></div></div>
+        <div id="years-shopping-page" class="page"><h1><span class="page-icon">📊</span><span data-translate="years_shopping">Years Shopping</span></h1><div class="card" style="padding: 15px;"><div id="yearly-stats-container" class="stats-container"></div><div id="yearly-chart-container" class="chart-container"></div><div style="display: flex; gap: 10px; margin-top: 15px;"><button id="download-pdf-btn" class="btn btn-secondary" style="font-size: 14px; padding: 8px 12px; width: auto;" data-translate="download_pdf_btn">📄 Download PDF</button><button id="reset-data-btn" class="btn btn-danger" style="font-size: 14px; padding: 8px 12px; width: auto;" data-translate="reset_all_data_btn">🗑️ Reset All Data</button></div></div></div>
+        
+        <!-- Settings Page -->
+        <div id="settings-page" class="page">
+            <h1 data-translate="settings">Settings</h1>
+            <div class="card">
+                <h3 data-translate="preferences">Preferences</h3>
+                <div class="form-group"><label for="settings-language" data-translate="language">Language</label><select id="settings-language"></select></div>
+                <div class="form-group"><label for="default-currency" data-translate="currency">Default Currency</label><select id="default-currency"></select></div>
+                <h3 style="margin-top: 30px;" data-translate="data_management">Data Management</h3><button id="download-data-btn" class="btn btn-secondary" data-translate="download_all_data_btn">Download All Data</button>
+                <h3 style="margin-top: 30px;" data-translate="security">Security</h3><button id="reset-pin-btn" class="btn btn-danger" data-translate="reset_pin_btn">Reset PIN</button>
+                <h3 style="margin-top: 30px;" data-translate="about">About</h3><p>Shopping Diary v5.3</p>
+                <button id="nav-home-from-settings" class="btn" style="margin-top: 20px;" data-translate="back_to_home_btn">Back to Home</button>
+            </div>
+        </div>
+
+        <!-- Modals -->
+        <div id="confirm-modal" class="modal"><div class="modal-content"><h3 id="modal-title"></h3><p id="modal-message"></p><div class="modal-actions"><button id="modal-cancel-btn" class="btn btn-outline" data-translate="cancel_btn">Cancel</button><button id="modal-confirm-btn" class="btn" data-translate="confirm_btn">Confirm</button></div></div></div>
+    </div>
+    <div id="toast-container" class="toast" data-translate="exit_toast">Press back again to exit</div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        
+        const state = { currentPage: 'home', shoppingItems: [], monthlyItems: [], settings: { currency: 'INR', language: 'en' }, isAddItemFormHidden: false };
+
+        const LANGUAGES = { 
+            "en": "English", "es": "Español", "fr": "Français", "de": "Deutsch", "zh": "中文",
+            "hi": "हिन्दी", "bn": "বাংলা", "ur": "اردو"
+        };
+        const TRANSLATIONS = {
+            en: {
+                setup_title: "🔐 Set Up Your Diary", setup_subtitle: "First, let's secure your diary with a PIN and set your preferences.", language: "Language", currency: "Default Currency", enter_pin: "Enter 4-digit PIN", confirm_pin: "Confirm PIN", set_pin_start: "Set PIN & Start",
+                pin_entry_title: "Enter Your PIN", pin_entry_subtitle: "Please enter your 4-digit PIN.", pin_label: "PIN", unlock_btn: "Unlock", forgot_pin_btn: "Forgot/Reset PIN",
+                app_title: "Shopping Diary", app_subtitle: "Track your shopping expenses easily.", shopping_list: "Shopping List", day_shopping: "Day Shopping", month_shopping: "Month Shopping", years_shopping: "Years Shopping",
+                calculator_title: "Shopping Calculator", original_price: "Original Price", discount_percent: "Discount (%)", gst_percent: "GST (%)", calculate_btn: "Calculate",
+                original_price_res: "Original Price:", discount_res: "Discount:", subtotal_res: "Subtotal:", gst_res: "GST:", total_price_res: "Total Price:",
+                share_app_btn: "📤 Share App", add_new_item: "Add New Item", item_name: "Item Name", price: "Price", notes_optional: "Notes (optional)", add_item_btn: "Add Item",
+                your_items: "Your Items", hide_form_btn: "Hide Form", show_form_btn: "Show Form", grand_total: "Grand Total", save_checked_items_btn: "Save Checked Items", clear_all_items_btn: "Clear All Items",
+                todays_total_spending: "Today's Total Spending", daily_spending: "Daily Spending", monthly_spending_this_year: "Monthly Spending (This Year)", month_total: "Total",
+                this_today: "Today", this_week: "This Week", this_month: "This Month", this_year: "This Year",
+                download_pdf_btn: "📄 Download PDF", reset_all_data_btn: "🗑️ Reset All Data",
+                settings: "Settings", preferences: "Preferences", security: "Security", reset_pin_btn: "Reset PIN", about: "About", back_to_home_btn: "Back to Home",
+                data_management: "Data Management", download_all_data_btn: "Download All Data",
+                cancel_btn: "Cancel", confirm_btn: "Confirm", exit_toast: "Press back again to exit",
+                no_items_in_list: "No items in your shopping list", no_shopping_today: "No shopping recorded for today.", no_shopping_month: "No shopping recorded for this month.", no_data_year: "No data for this year.",
+                no_items_to_save: "No checked items to save.", enter_item_name_price: "Please enter item name and price", items_saved_to_records: "Checked items have been saved to your records.",
+                delete_item_title: "Delete Item", delete_item_msg: "Are you sure you want to delete this item?",
+                clear_list_title: "Clear Shopping List", clear_list_msg: "Are you sure you want to delete all items from this list?",
+                reset_pin_title: "Reset PIN", reset_pin_msg: "This will only reset your PIN. Your shopping data will not be affected. Are you sure?",
+                reset_data_title: "Reset All Data", reset_data_msg: "Are you sure you want to delete all shopping items and recorded history? This action cannot be undone.",
+                pin_4_digits: "PIN must be 4 digits", pins_no_match: "PINs do not match", incorrect_pin: "Incorrect PIN",
+                enter_new_price: "Enter new price:",
+                months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+            },
+            bn: {
+                setup_title: "🔐 আপনার ডায়েরি সেট আপ করুন", setup_subtitle: "প্রথমে, একটি পিন দিয়ে আপনার ডায়েরি সুরক্ষিত করুন এবং আপনার পছন্দগুলি সেট করুন।", language: "ভাষা", currency: "ডিফল্ট মুদ্রা", enter_pin: "৪-সংখ্যার পিন লিখুন", confirm_pin: "পিন নিশ্চিত করুন", set_pin_start: "পিন সেট করুন এবং শুরু করুন",
+                pin_entry_title: "আপনার পিন লিখুন", pin_entry_subtitle: "অনুগ্রহ করে আপনার ৪-সংখ্যার পিন লিখুন।", pin_label: "পিন", unlock_btn: "আনলক", forgot_pin_btn: "পিন ভুলে গেছেন/রিসেট করুন",
+                app_title: "শপিং ডায়েরি", app_subtitle: "আপনার কেনাকাটার খরচ সহজে ট্র্যাক করুন।", shopping_list: "কেনাকাটার তালিকা", day_shopping: "দিনের কেনাকাটা", month_shopping: "মাসের কেনাকাটা", years_shopping: "বছরের কেনাকাটা",
+                calculator_title: "শপিং ক্যালকুলেটর", original_price: "মূল দাম", discount_percent: "ছাড় (%)", gst_percent: "জিএসটি (%)", calculate_btn: "হিসাব করুন",
+                original_price_res: "মূল দাম:", discount_res: "ছাড়:", subtotal_res: "মোট:", gst_res: "জিএসটি:", total_price_res: "সর্বমোট মূল্য:",
+                share_app_btn: "📤 অ্যাপ শেয়ার করুন", add_new_item: "নতুন আইটেম যোগ করুন", item_name: "আইটেমের নাম", price: "দাম", notes_optional: "নোট (ঐচ্ছিক)", add_item_btn: "আইটেম যোগ করুন",
+                your_items: "আপনার আইটেম", hide_form_btn: "فرم লুকান", show_form_btn: "فرم দেখান", grand_total: "সর্বমোট", save_checked_items_btn: "চিহ্নিত আইটেম সংরক্ষণ করুন", clear_all_items_btn: "সব আইটেম মুছে ফেলুন",
+                todays_total_spending: "আজকের মোট খরচ", daily_spending: "দৈনিক খরচ", monthly_spending_this_year: "মাসিক খরচ (এই বছর)", month_total: "মোট",
+                this_today: "আজ", this_week: "এই সপ্তাহ", this_month: "এই মাস", this_year: "এই বছর",
+                download_pdf_btn: "📄 পিডিএফ ডাউনলোড করুন", reset_all_data_btn: "🗑️ সমস্ত ডেটা রিসেট করুন",
+                settings: "সেটিংস", preferences: "পছন্দসমূহ", security: "সুরক্ষা", reset_pin_btn: "পিন রিসেট করুন", about: "সম্পর্কে", back_to_home_btn: "হোমে ফিরে যান",
+                data_management: "ডেটা ম্যানেজমেন্ট", download_all_data_btn: "সমস্ত ডেটা ডাউনলোড করুন",
+                cancel_btn: "বাতিল", confirm_btn: "নিশ্চিত করুন", exit_toast: "প্রস্থান করতে আবার চাপুন",
+                no_items_in_list: "আপনার কেনাকাটার তালিকায় কোনো আইটেম নেই", no_shopping_today: "আজকের জন্য কোনো কেনাকাটা রেকর্ড করা হয়নি।", no_shopping_month: "এই মাসের জন্য কোনো কেনাকাটা রেকর্ড করা হয়নি।", no_data_year: "এই বছরের জন্য কোনো ডেটা নেই।",
+                no_items_to_save: "সংরক্ষণ করার জন্য কোনো চিহ্নিত আইটেম নেই।", enter_item_name_price: "অনুগ্রহ করে আইটেমের নাম এবং দাম লিখুন", items_saved_to_records: "চিহ্নিত আইটেমগুলি আপনার রেকর্ডে সংরক্ষণ করা হয়েছে।",
+                delete_item_title: "আইটেম মুছুন", delete_item_msg: "আপনি কি নিশ্চিত যে আপনি এই আইটেমটি মুছতে চান?",
+                clear_list_title: "কেনাকাটার তালিকা সাফ করুন", clear_list_msg: "আপনি কি নিশ্চিত যে আপনি এই তালিকা থেকে সমস্ত আইটেম মুছতে চান?",
+                reset_pin_title: "পিন রিসেট করুন", reset_pin_msg: "এটি শুধুমাত্র আপনার পিন রিসেট করবে। আপনার কেনাকাটার ডেটা প্রভাবিত হবে না। আপনি কি নিশ্চিত?",
+                reset_data_title: "সমস্ত ডেটা রিসেট করুন", reset_data_msg: "আপনি কি নিশ্চিত যে আপনি সমস্ত কেনাকাটার আইটেম এবং রেকর্ড করা ইতিহাস মুছতে চান? এই কাজটি ফিরিয়ে আনা যাবে না।",
+                pin_4_digits: "পিন ৪ সংখ্যার হতে হবে", pins_no_match: "পিন মিলছে না", incorrect_pin: "ভুল পিন",
+                enter_new_price: "নতুন দাম লিখুন:",
+                months: ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"]
+            },
+            hi: {
+                setup_title: "🔐 अपनी डायरी सेट करें", setup_subtitle: "सबसे पहले, अपनी डायरी को पिन से सुरक्षित करें और अपनी प्राथमिकताएँ निर्धारित करें।", language: "भाषा", currency: "डिफ़ॉल्ट मुद्रा", enter_pin: "4-अंकीय पिन दर्ज करें", confirm_pin: "पिन की पुष्टि करें", set_pin_start: "पिन सेट करें और शुरू करें",
+                pin_entry_title: "अपना पिन दर्ज करें", pin_entry_subtitle: "कृपया अपना 4 अंकों का पिन दर्ज करें।", pin_label: "पिन", unlock_btn: "अनलॉक", forgot_pin_btn: "पिन भूल गए/रीसेट करें",
+                app_title: "शॉपिंग डायरी", app_subtitle: "अपने खरीदारी खर्चों को आसानी से ट्रैक करें।", shopping_list: "खरीदारी की सूची", day_shopping: "आज की खरीदारी", month_shopping: "माह की खरीदारी", years_shopping: "वर्षों की खरीदारी",
+                calculator_title: "शॉपिंग कैलकुलेटर", original_price: "मूल मूल्य", discount_percent: "छूट (%)", gst_percent: "जीएसटी (%)", calculate_btn: "गणना करें",
+                original_price_res: "मूल मूल्य:", discount_res: "छूट:", subtotal_res: "उप-योग:", gst_res: "जीएसटी:", total_price_res: "कुल मूल्य:",
+                share_app_btn: "📤 ऐप साझा करें", add_new_item: "नया आइटम जोड़ें", item_name: "आइटम का नाम", price: "कीमत", notes_optional: "नोट्स (वैकल्पिक)", add_item_btn: "आइटम जोड़ें",
+                your_items: "आपके आइटम", hide_form_btn: "फ़ॉर्म छिपाएँ", show_form_btn: "फ़ॉर्म दिखाएँ", grand_total: "कुल योग", save_checked_items_btn: "चयनित आइटम सहेजें", clear_all_items_btn: "सभी आइटम साफ़ करें",
+                todays_total_spending: "आज का कुल खर्च", daily_spending: "दैनिक खर्च", monthly_spending_this_year: "मासिक खर्च (इस वर्ष)", month_total: "कुल",
+                this_today: "आज", this_week: "इस सप्ताह", this_month: "इस माह", this_year: "इस वर्ष",
+                download_pdf_btn: "📄 पीडीएफ डाउनलोड करें", reset_all_data_btn: "🗑️ सभी डेटा रीसेट करें",
+                settings: "सेटिंग्स", preferences: "वरीयताएँ", security: "सुरक्षा", reset_pin_btn: "पिन रीसेट करें", about: "बारे में", back_to_home_btn: "होम पर वापस जाएं",
+                data_management: "डेटा प्रबंधन", download_all_data_btn: "सभी डेटा डाउनलोड करें",
+                cancel_btn: "रद्द करें", confirm_btn: "पुष्टि करें", exit_toast: "बाहर निकलने के लिए फिर से दबाएं",
+                no_items_in_list: "आपकी खरीदारी सूची में कोई आइटम नहीं है", no_shopping_today: "आज के लिए कोई खरीदारी दर्ज नहीं की गई।", no_shopping_month: "इस महीने के लिए कोई खरीदारी दर्ज नहीं की गई।", no_data_year: "इस वर्ष के लिए कोई डेटा नहीं है।",
+                no_items_to_save: "सहेजने के लिए कोई चयनित आइटम नहीं है।", enter_item_name_price: "कृपया आइटम का नाम और कीमत दर्ज करें", items_saved_to_records: "चयनित आइटम आपके रिकॉर्ड में सहेज लिए गए हैं।",
+                delete_item_title: "आइटम हटाएं", delete_item_msg: "क्या आप वाकई इस आइटम को हटाना चाहते हैं?",
+                clear_list_title: "खरीदारी सूची साफ़ करें", clear_list_msg: "क्या आप वाकई इस सूची से सभी आइटम हटाना चाहते हैं?",
+                reset_pin_title: "पिन रीसेट करें", reset_pin_msg: "यह केवल आपके पिन को रीसेट करेगा। आपके खरीदारी डेटा पर कोई प्रभाव नहीं पड़ेगा। क्या आप निश्चित हैं?",
+                reset_data_title: "सभी डेटा रीसेट करें", reset_data_msg: "क्या आप वाकई सभी खरीदारी आइटम और दर्ज इतिहास को हटाना चाहते हैं? यह क्रिया पूर्ववत नहीं की जा सकती।",
+                pin_4_digits: "पिन 4 अंकों का होना चाहिए", pins_no_match: "पिन मेल नहीं खाते", incorrect_pin: "गलत पिन",
+                enter_new_price: "नया मूल्य दर्ज करें:",
+                months: ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
+            },
+            es: {
+                setup_title: "🔐 Configura tu Diario", setup_subtitle: "Primero, asegura tu diario con un PIN y establece tus preferencias.", language: "Idioma", currency: "Moneda", enter_pin: "Ingresa PIN de 4 dígitos", confirm_pin: "Confirma PIN", set_pin_start: "Establecer PIN y Empezar",
+                pin_entry_title: "Ingresa tu PIN", pin_entry_subtitle: "Por favor, ingresa tu PIN de 4 dígitos.", pin_label: "PIN", unlock_btn: "Desbloquear", forgot_pin_btn: "Olvidé/Restablecer PIN",
+                app_title: "Diario de Compras", app_subtitle: "Rastrea tus gastos de compras fácilmente.", shopping_list: "Lista de Compras", day_shopping: "Compras del Día", month_shopping: "Compras del Mes", years_shopping: "Compras Anuales",
+                calculator_title: "Calculadora de Compras", original_price: "Precio Original", discount_percent: "Descuento (%)", gst_percent: "Impuesto (%)", calculate_btn: "Calcular",
+                original_price_res: "Precio Original:", discount_res: "Descuento:", subtotal_res: "Subtotal:", gst_res: "Impuesto:", total_price_res: "Precio Total:",
+                share_app_btn: "📤 Compartir App", add_new_item: "Añadir Nuevo Artículo", item_name: "Nombre del Artículo", price: "Precio", notes_optional: "Notas (opcional)", add_item_btn: "Añadir Artículo",
+                your_items: "Tus Artículos", hide_form_btn: "Ocultar Formulario", show_form_btn: "Mostrar Formulario", grand_total: "Total General", save_checked_items_btn: "Guardar Seleccionados", clear_all_items_btn: "Limpiar Todo",
+                todays_total_spending: "Gasto Total de Hoy", daily_spending: "Gasto Diario", monthly_spending_this_year: "Gasto Mensual (Este Año)", month_total: "Total",
+                this_today: "Hoy", this_week: "Esta Semana", this_month: "Este Mes", this_year: "Este Año",
+                download_pdf_btn: "📄 Descargar PDF", reset_all_data_btn: "🗑️ Restablecer Datos",
+                settings: "Configuración", preferences: "Preferencias", security: "Seguridad", reset_pin_btn: "Restablecer PIN", about: "Acerca de", back_to_home_btn: "Volver al Inicio",
+                data_management: "Gestión de Datos", download_all_data_btn: "Descargar Todos los Datos",
+                cancel_btn: "Cancelar", confirm_btn: "Confirmar", exit_toast: "Presiona atrás de nuevo para salir",
+                no_items_in_list: "No hay artículos en tu lista de compras", no_shopping_today: "No hay compras registradas para hoy.", no_shopping_month: "No hay compras registradas para este mes.", no_data_year: "No hay datos para este año.",
+                no_items_to_save: "No hay artículos marcados para guardar.", enter_item_name_price: "Por favor, ingresa nombre y precio del artículo", items_saved_to_records: "Los artículos marcados han sido guardados en tus registros.",
+                delete_item_title: "Eliminar Artículo", delete_item_msg: "¿Estás seguro de que quieres eliminar este artículo?",
+                clear_list_title: "Limpiar Lista de Compras", clear_list_msg: "¿Estás seguro de que quieres eliminar todos los artículos de esta lista?",
+                reset_pin_title: "Restablecer PIN", reset_pin_msg: "Esto solo restablecerá tu PIN. Tus datos de compras no se verán afectados. ¿Estás seguro?",
+                reset_data_title: "Restablecer Todos los Datos", reset_data_msg: "¿Estás seguro de que quieres eliminar todos los artículos y el historial registrado? Esta acción no se puede deshacer.",
+                pin_4_digits: "El PIN debe ser de 4 dígitos", pins_no_match: "Los PIN no coinciden", incorrect_pin: "PIN incorrecto",
+                enter_new_price: "Ingresa el nuevo precio:",
+                months: ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+            },
+            ur: {
+                setup_title: "🔐 اپنی ڈائری ترتیب دیں۔", setup_subtitle: "پہلے، اپنی ڈائری کو پن سے محفوظ کریں اور اپنی ترجیحات متعین کریں۔", language: "زبان", currency: "پہلے سے طے شدہ کرنسی", enter_pin: "4 ہندسوں کا پن درج کریں", confirm_pin: "پن کی تصدیق کریں", set_pin_start: "پن سیٹ کریں اور شروع کریں",
+                pin_entry_title: "اپنا پن درج کریں", pin_entry_subtitle: "براہ کرم اپنا 4 ہندسوں کا پن درج کریں۔", pin_label: "پن", unlock_btn: "انلاک", forgot_pin_btn: "پن بھول گئے/ری سیٹ کریں",
+                app_title: "شاپنگ ڈائری", app_subtitle: "اپنے خریداری کے اخراجات کو آسانی سے ٹریک کریں۔", shopping_list: "خریداری کی فہرست", day_shopping: "آج کی خریداری", month_shopping: "ماہ کی خریداری", years_shopping: "سالانہ خریداری",
+                calculator_title: "شاپنگ کیلکولیٹر", original_price: "اصل قیمت", discount_percent: "رعایت (%)", gst_percent: "ٹیکس (%)", calculate_btn: "حساب لگائیں",
+                original_price_res: "اصل قیمت:", discount_res: "رعایت:", subtotal_res: "ذیلی کل:", gst_res: "ٹیکس:", total_price_res: "کل قیمت:",
+                share_app_btn: "📤 ایپ شیئر کریں", add_new_item: "نیا آئٹم شامل کریں", item_name: "آئٹم کا نام", price: "قیمت", notes_optional: "نوٹس (اختیاری)", add_item_btn: "آئٹم شامل کریں",
+                your_items: "آپ کے آئٹمز", hide_form_btn: "فارم چھپائیں", show_form_btn: "فارم دکھائیں", grand_total: "مجموعی کل", save_checked_items_btn: "چیک شدہ آئٹمز محفوظ کریں", clear_all_items_btn: "تمام آئٹمز صاف کریں",
+                todays_total_spending: "آج کے کل اخراجات", daily_spending: "روزانہ کے اخراجات", monthly_spending_this_year: "ماہانہ اخراجات (اس سال)", month_total: "کل",
+                this_today: "آج", this_week: "اس ہفتے", this_month: "اس مہینے", this_year: "اس سال",
+                download_pdf_btn: "📄 پی ڈی ایف ڈاؤن لوڈ کریں", reset_all_data_btn: "🗑️ تمام ڈیٹا ری سیٹ کریں",
+                settings: "ترتیبات", preferences: "ترجیحات", security: "سیکیورٹی", reset_pin_btn: "پن ری سیٹ کریں", about: "کے بارے میں", back_to_home_btn: "ہوم پر واپس جائیں",
+                data_management: "ڈیٹا کا انتظام", download_all_data_btn: "تمام ڈیٹا ڈاؤن لوڈ کریں",
+                cancel_btn: "منسوخ کریں", confirm_btn: "تصدیق کریں", exit_toast: "باہر نکلنے کے لیے دوبارہ دبائیں",
+                no_items_in_list: "آپ کی خریداری کی فہرست میں کوئی آئٹم نہیں ہے۔", no_shopping_today: "آج کے لیے کوئی خریداری ریکارڈ نہیں کی گئی۔", no_shopping_month: "اس مہینے کے لیے کوئی خریداری ریکارڈ نہیں کی گئی۔", no_data_year: "اس سال کے لیے کوئی ڈیٹا نہیں ہے۔",
+                no_items_to_save: "محفوظ کرنے کے لیے کوئی چیک شدہ آئٹم نہیں ہے۔", enter_item_name_price: "براہ کرم آئٹم کا نام اور قیمت درج کریں۔", items_saved_to_records: "چیک شدہ آئٹمز آپ کے ریکارڈ میں محفوظ ہو گئے ہیں۔",
+                delete_item_title: "آئٹم حذف کریں", delete_item_msg: "کیا آپ واقعی اس آئٹم کو حذف کرنا چاہتے ہیں؟",
+                clear_list_title: "خریداری کی فہرست صاف کریں", clear_list_msg: "کیا آپ واقعی اس فہرست سے تمام آئٹمز کو حذف کرنا چاہتے ہیں؟",
+                reset_pin_title: "پن ری سیٹ کریں", reset_pin_msg: "اس سے صرف آپ کا پن ری سیٹ ہوگا۔ آپ کے خریداری کے ڈیٹا پر کوئی اثر نہیں پڑے گا۔ کیا آپ کو یقین ہے؟",
+                reset_data_title: "تمام ڈیٹا ری سیٹ کریں", reset_data_msg: "کیا آپ واقعی تمام خریداری آئٹمز اور ریکارڈ شدہ تاریخ کو حذف کرنا چاہتے ہیں؟ ਇਹ عمل واپس نہیں کیا جا سکتا۔",
+                pin_4_digits: "پن 4 ہندسوں کا ہونا چاہیے۔", pins_no_match: "پن مماثل نہیں ہیں۔", incorrect_pin: "غلط پن",
+                enter_new_price: "نئی قیمت درج کریں:",
+                months: ["جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"]
+            },
+            fr: {
+                setup_title: "🔐 Configurez Votre Journal", setup_subtitle: "D'abord, sécurisez votre journal avec un PIN et définissez vos préférences.", language: "Langue", currency: "Devise", enter_pin: "Entrez un PIN à 4 chiffres", confirm_pin: "Confirmez le PIN", set_pin_start: "Définir le PIN et Démarrer",
+                pin_entry_title: "Entrez votre PIN", pin_entry_subtitle: "Veuillez entrer votre PIN à 4 chiffres.", pin_label: "PIN", unlock_btn: "Déverrouiller", forgot_pin_btn: "PIN oublié/Réinitialiser",
+                app_title: "Journal d'Achats", app_subtitle: "Suivez facilement vos dépenses d'achats.", shopping_list: "Liste de Courses", day_shopping: "Achats du Jour", month_shopping: "Achats du Mois", years_shopping: "Achats Annuels",
+                calculator_title: "Calculateur d'Achats", original_price: "Prix Original", discount_percent: "Remise (%)", gst_percent: "Taxe (%)", calculate_btn: "Calculer",
+                original_price_res: "Prix Original:", discount_res: "Remise:", subtotal_res: "Sous-total:", gst_res: "Taxe:", total_price_res: "Prix Total:",
+                share_app_btn: "📤 Partager l'App", add_new_item: "Ajouter un Nouvel Article", item_name: "Nom de l'Article", price: "Prix", notes_optional: "Notes (optionnel)", add_item_btn: "Ajouter l'Article",
+                your_items: "Vos Articles", hide_form_btn: "Masquer le Formulaire", show_form_btn: "Afficher le Formulaire", grand_total: "Total Général", save_checked_items_btn: "Enregistrer la Sélection", clear_all_items_btn: "Tout Effacer",
+                todays_total_spending: "Dépense Totale d'Aujourd'hui", daily_spending: "Dépenses Journalières", monthly_spending_this_year: "Dépenses Mensuelles (Cette Année)", month_total: "Total",
+                this_today: "Aujourd'hui", this_week: "Cette Semaine", this_month: "Ce Mois-ci", this_year: "Cette Année",
+                download_pdf_btn: "📄 Télécharger le PDF", reset_all_data_btn: "🗑️ Réinitialiser les Données",
+                settings: "Paramètres", preferences: "Préférences", security: "Sécurité", reset_pin_btn: "Réinitialiser le PIN", about: "À Propos", back_to_home_btn: "Retour à l'Accueil",
+                data_management: "Gestion des Données", download_all_data_btn: "Télécharger Toutes les Données",
+                cancel_btn: "Annuler", confirm_btn: "Confirmer", exit_toast: "Appuyez à nouveau sur retour pour quitter",
+                no_items_in_list: "Aucun article dans votre liste de courses", no_shopping_today: "Aucun achat enregistré pour aujourd'hui.", no_shopping_month: "Aucun achat enregistré pour ce mois.", no_data_year: "Aucune donnée pour cette année.",
+                no_items_to_save: "Aucun article coché à enregistrer.", enter_item_name_price: "Veuillez entrer le nom et le prix de l'article", items_saved_to_records: "Les articles cochés ont été enregistrés.",
+                delete_item_title: "Supprimer l'Article", delete_item_msg: "Êtes-vous sûr de vouloir supprimer cet article ?",
+                clear_list_title: "Vider la Liste de Courses", clear_list_msg: "Êtes-vous sûr de vouloir supprimer tous les articles de cette liste ?",
+                reset_pin_title: "Réinitialiser le PIN", reset_pin_msg: "Cela ne réinitialisera que votre PIN. Vos données d'achats ne seront pas affectées. Êtes-vous sûr ?",
+                reset_data_title: "Réinitialiser Toutes les Données", reset_data_msg: "Êtes-vous sûr de vouloir supprimer tous les articles et l'historique enregistré ? Cette action est irréversible.",
+                pin_4_digits: "Le PIN doit comporter 4 chiffres", pins_no_match: "Les PIN ne correspondent pas", incorrect_pin: "PIN incorrect",
+                enter_new_price: "Entrez le nouveau prix :",
+                months: ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"]
+            },
+            de: {
+                setup_title: "🔐 Tagebuch Einrichten", setup_subtitle: "Sichern Sie zuerst Ihr Tagebuch mit einer PIN und legen Sie Ihre Einstellungen fest.", language: "Sprache", currency: "Währung", enter_pin: "4-stellige PIN eingeben", confirm_pin: "PIN bestätigen", set_pin_start: "PIN festlegen & Starten",
+                pin_entry_title: "Geben Sie Ihre PIN ein", pin_entry_subtitle: "Bitte geben Sie Ihre 4-stellige PIN ein.", pin_label: "PIN", unlock_btn: "Entsperren", forgot_pin_btn: "PIN vergessen/zurücksetzen",
+                app_title: "Einkaufstagebuch", app_subtitle: "Verfolgen Sie Ihre Ausgaben einfach.", shopping_list: "Einkaufsliste", day_shopping: "Tageseinkäufe", month_shopping: "Monatseinkäufe", years_shopping: "Jahreseinkäufe",
+                calculator_title: "Einkaufsrechner", original_price: "Originalpreis", discount_percent: "Rabatt (%)", gst_percent: "MwSt. (%)", calculate_btn: "Berechnen",
+                original_price_res: "Originalpreis:", discount_res: "Rabatt:", subtotal_res: "Zwischensumme:", gst_res: "MwSt.:", total_price_res: "Gesamtpreis:",
+                share_app_btn: "📤 App Teilen", add_new_item: "Neuen Artikel Hinzufügen", item_name: "Artikelname", price: "Preis", notes_optional: "Notizen (optional)", add_item_btn: "Artikel Hinzufügen",
+                your_items: "Ihre Artikel", hide_form_btn: "Formular Ausblenden", show_form_btn: "Formular Anzeigen", grand_total: "Gesamtsumme", save_checked_items_btn: "Auswahl Speichern", clear_all_items_btn: "Alles Löschen",
+                todays_total_spending: "Heutige Gesamtausgaben", daily_spending: "Tägliche Ausgaben", monthly_spending_this_year: "Monatliche Ausgaben (Dieses Jahr)", month_total: "Gesamt",
+                this_today: "Heute", this_week: "Diese Woche", this_month: "Dieser Monat", this_year: "Dieses Jahr",
+                download_pdf_btn: "📄 PDF Herunterladen", reset_all_data_btn: "🗑️ Alle Daten Zurücksetzen",
+                settings: "Einstellungen", preferences: "Präferenzen", security: "Sicherheit", reset_pin_btn: "PIN Zurücksetzen", about: "Über", back_to_home_btn: "Zurück zur Startseite",
+                data_management: "Datenverwaltung", download_all_data_btn: "Alle Daten Herunterladen",
+                cancel_btn: "Abbrechen", confirm_btn: "Bestätigen", exit_toast: "Zum Beenden erneut zurück drücken",
+                no_items_in_list: "Keine Artikel in Ihrer Einkaufsliste", no_shopping_today: "Keine Einkäufe für heute erfasst.", no_shopping_month: "Keine Einkäufe für diesen Monat erfasst.", no_data_year: "Keine Daten für dieses Jahr.",
+                no_items_to_save: "Keine markierten Artikel zum Speichern.", enter_item_name_price: "Bitte Artikelname und Preis eingeben", items_saved_to_records: "Markierte Artikel wurden gespeichert.",
+                delete_item_title: "Artikel Löschen", delete_item_msg: "Möchten Sie diesen Artikel wirklich löschen?",
+                clear_list_title: "Einkaufsliste Leeren", clear_list_msg: "Möchten Sie wirklich alle Artikel aus dieser Liste löschen?",
+                reset_pin_title: "PIN Zurücksetzen", reset_pin_msg: "Dies setzt nur Ihre PIN zurück. Ihre Einkaufsdaten bleiben unberührt. Sind Sie sicher?",
+                reset_data_title: "Alle Daten Zurücksetzen", reset_data_msg: "Möchten Sie wirklich alle Artikel und den gesamten Verlauf löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+                pin_4_digits: "PIN muss 4-stellig sein", pins_no_match: "PINs stimmen nicht überein", incorrect_pin: "Falsche PIN",
+                enter_new_price: "Neuen Preis eingeben:",
+                months: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+            },
+            zh: {
+                setup_title: "🔐 设置您的日记", setup_subtitle: "首先，使用PIN码保护您的日记并设置您的偏好。", language: "语言", currency: "货币", enter_pin: "输入4位数PIN码", confirm_pin: "确认PIN码", set_pin_start: "设置PIN码并开始",
+                pin_entry_title: "输入您的PIN码", pin_entry_subtitle: "请输入您的4位数PIN码。", pin_label: "PIN码", unlock_btn: "解锁", forgot_pin_btn: "忘记/重置PIN码",
+                app_title: "购物日记", app_subtitle: "轻松追踪您的购物开销。", shopping_list: "购物清单", day_shopping: "当天购物", month_shopping: "当月购物", years_shopping: "年度购物",
+                calculator_title: "购物计算器", original_price: "原价", discount_percent: "折扣 (%)", gst_percent: "税 (%)", calculate_btn: "计算",
+                original_price_res: "原价:", discount_res: "折扣:", subtotal_res: "小计:", gst_res: "税:", total_price_res: "总价:",
+                share_app_btn: "📤 分享应用", add_new_item: "添加新项目", item_name: "项目名称", price: "价格", notes_optional: "备注 (可选)", add_item_btn: "添加项目",
+                your_items: "您的项目", hide_form_btn: "隐藏表单", show_form_btn: "显示表单", grand_total: "总计", save_checked_items_btn: "保存选中项目", clear_all_items_btn: "全部清除",
+                todays_total_spending: "今日总消费", daily_spending: "每日消费", monthly_spending_this_year: "月度消费 (今年)", month_total: "总计",
+                this_today: "今天", this_week: "本周", this_month: "本月", this_year: "今年",
+                download_pdf_btn: "📄 下载PDF", reset_all_data_btn: "🗑️ 重置所有数据",
+                settings: "设置", preferences: "偏好", security: "安全", reset_pin_btn: "重置PIN码", about: "关于", back_to_home_btn: "返回首页",
+                data_management: "数据管理", download_all_data_btn: "下载所有数据",
+                cancel_btn: "取消", confirm_btn: "确认", exit_toast: "再按一次返回退出",
+                no_items_in_list: "您的购物清单中没有项目", no_shopping_today: "今天没有购物记录。", no_shopping_month: "本月没有购物记录。", no_data_year: "今年没有数据。",
+                no_items_to_save: "没有选中的项目可以保存。", enter_item_name_price: "请输入项目名称和价格", items_saved_to_records: "选中的项目已保存到您的记录中。",
+                delete_item_title: "删除项目", delete_item_msg: "您确定要删除此项目吗？",
+                clear_list_title: "清空购物清单", clear_list_msg: "您确定要从此列表中删除所有项目吗？",
+                reset_pin_title: "重置PIN码", reset_pin_msg: "这只会重置您的PIN码。您的购物数据不会受到影响。您确定吗？",
+                reset_data_title: "重置所有数据", reset_data_msg: "您确定要删除所有购物项目和记录的历史吗？此操作无法撤销。",
+                pin_4_digits: "PIN码必须是4位数", pins_no_match: "PIN码不匹配", incorrect_pin: "PIN码不正确",
+                enter_new_price: "输入新价格：",
+                months: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"]
+            }
+        };
+
+        const CURRENCIES = {
+            "INR": "Indian Rupee", "BDT": "Bangladeshi Taka", "USD": "US Dollar", "EUR": "Euro", "GBP": "British Pound", 
+            "CNY": "Chinese Yuan", "CAD": "Canadian Dollar", "AUD": "Australian Dollar", 
+            "CHF": "Swiss Franc", "MXN": "Mexican Peso", "PKR": "Pakistani Rupee"
+        };
+        const CURRENCY_SYMBOLS = {
+            "INR": "₹", "BDT": "৳", "USD": "$", "EUR": "€", "GBP": "£", "CNY": "¥", "CAD": "C$", 
+            "AUD": "A$", "CHF": "Fr", "MXN": "$", "PKR": "Rs"
+        };
+
+        const NUMERAL_SYSTEMS = {
+            'bn': ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'],
+            'hi': ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'],
+            'ur': ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹']
+        };
+
+        const CHART_COLORS = ["#1abc9c", "#3498db", "#9b59b6", "#34495e", "#f1c40f", "#e67e22", "#e74c3c", "#ecf0f1", "#2ecc71", "#16a085", "#2980b9", "#8e44ad", "#2c3e50", "#f39c12", "#d35400", "#c0392b", "#bdc3c7", "#7f8c8d", "#27ae60", "#1abc9c"];
+        const elements = {
+            htmlTag: document.getElementById('html-tag'),
+            pages: { pinSetup: document.getElementById('pin-setup-page'), pinEntry: document.getElementById('pin-entry-page'), home: document.getElementById('home-page'), shoppingList: document.getElementById('shopping-list-page'), dayShopping: document.getElementById('day-shopping-page'), monthShopping: document.getElementById('month-shopping-page'), yearsShopping: document.getElementById('years-shopping-page'), settings: document.getElementById('settings-page') },
+            nav: { homeFromSettings: document.getElementById('nav-home-from-settings'), settings: document.getElementById('nav-settings'), share: document.getElementById('nav-share'), shoppingList: document.getElementById('nav-shopping-list'), dayShopping: document.getElementById('nav-day-shopping'), monthShopping: document.getElementById('nav-month-shopping'), yearsShopping: document.getElementById('nav-years-shopping'), },
+            pin: { newPin: document.getElementById('new-pin'), confirmPin: document.getElementById('confirm-pin'), setPinBtn: document.getElementById('set-pin-btn'), enteredPin: document.getElementById('entered-pin'), enterPinBtn: document.getElementById('enter-pin-btn'), pinError: document.getElementById('pin-error'), pinEntryError: document.getElementById('pin-entry-error'), resetPinBtn: document.getElementById('reset-pin-btn'), resetPinFromEntry: document.getElementById('reset-pin-from-entry'), setupCurrency: document.getElementById('setup-currency'), setupLanguage: document.getElementById('setup-language') },
+            shopping: { itemName: document.getElementById('item-name'), itemPrice: document.getElementById('item-price'), itemCurrency: document.getElementById('item-currency'), itemNotes: document.getElementById('item-notes'), addItemBtn: document.getElementById('add-item-btn'), shoppingItemsList: document.getElementById('shopping-items-list'), grandTotalContainer: document.getElementById('grand-total-container'), grandTotalAmount: document.getElementById('grand-total-amount'), saveItemsBtn: document.getElementById('save-items-btn'), clearAllBtn: document.getElementById('clear-all-btn'), addItemCard: document.getElementById('add-item-card'), toggleAddItemBtn: document.getElementById('toggle-add-item-btn') },
+            dayShopping: { content: document.getElementById('day-shopping-content') }, monthShopping: { content: document.getElementById('month-shopping-content') },
+            yearsShopping: { statsContainer: document.getElementById('yearly-stats-container'), chartContainer: document.getElementById('yearly-chart-container'), resetDataBtn: document.getElementById('reset-data-btn'), downloadPdfBtn: document.getElementById('download-pdf-btn') },
+            settings: { defaultCurrency: document.getElementById('default-currency'), language: document.getElementById('settings-language'), downloadDataBtn: document.getElementById('download-data-btn') },
+            calculator: { originalPrice: document.getElementById('original-price'), discountPercent: document.getElementById('discount-percent'), gstPercent: document.getElementById('gst-percent'), calculateBtn: document.getElementById('calculate-btn'), resultContainer: document.getElementById('calculator-result'), calcOriginal: document.getElementById('calc-original'), calcDiscount: document.getElementById('calc-discount'), calcSubtotal: document.getElementById('calc-subtotal'), calcGst: document.getElementById('calc-gst'), calcTotal: document.getElementById('calc-total') },
+            modals: { confirmModal: document.getElementById('confirm-modal'), modalTitle: document.getElementById('modal-title'), modalMessage: document.getElementById('modal-message'), modalCancelBtn: document.getElementById('modal-cancel-btn'), modalConfirmBtn: document.getElementById('modal-confirm-btn') },
+            toast: document.getElementById('toast-container')
+        };
+        
+        const convertNumerals = (str) => {
+            const numeralSet = NUMERAL_SYSTEMS[state.settings.language];
+            if (!numeralSet) return str;
+            if (typeof str !== 'string') str = String(str);
+            let output = '';
+            for (let i = 0; i < str.length; i++) {
+                const char = str[i];
+                if (char >= '0' && char <= '9') {
+                    output += numeralSet[parseInt(char)];
+                } else {
+                    output += char;
+                }
+            }
+            return output;
+        };
+
+        const util = {
+            simpleHash: str => { let hash = 0; for (let i = 0; i < str.length; i++) { const char = str.charCodeAt(i); hash = (hash << 5) - hash + char; hash &= hash; } return hash.toString(); },
+            formatCurrency: (amount, currencyCode) => {
+                const symbol = CURRENCY_SYMBOLS[currencyCode] || currencyCode;
+                let formattedAmount = parseFloat(amount || 0).toFixed(2);
+                formattedAmount = convertNumerals(formattedAmount);
+                return `${symbol}${formattedAmount}`;
+            },
+            ISODate: date => date.toISOString().split('T')[0],
+            save: () => { try { localStorage.setItem('shoppingDiaryState', JSON.stringify(state)); } catch (e) { console.error("Error saving state", e); } },
+            load: () => { const s = localStorage.getItem('shoppingDiaryState'); if (s) { try { const p = JSON.parse(s); state.shoppingItems = p.shoppingItems || []; state.monthlyItems = p.monthlyItems || []; state.settings = p.settings || { currency: 'INR', language: 'en' }; state.isAddItemFormHidden = p.isAddItemFormHidden || false; } catch (e) { console.error("Error loading state", e); } } },
+            resetPin: () => { localStorage.removeItem('shoppingDiaryPin'); },
+            resetData: () => { state.shoppingItems = []; state.monthlyItems = []; util.save(); }
+        };
+
+        let backButtonPressedOnce = false;
+
+        function getTranslation(key) {
+            const lang = state.settings.language || 'en';
+            const langTranslations = TRANSLATIONS[lang] || TRANSLATIONS.en;
+            return langTranslations[key] || TRANSLATIONS.en[key] || key;
+        }
+        
+        function updateHtmlLang() {
+            elements.htmlTag.lang = state.settings.language;
+        }
+
+        function applyTranslations() {
+            document.querySelectorAll('[data-translate]').forEach(el => {
+                const key = el.dataset.translate;
+                el.textContent = getTranslation(key);
+            });
+        }
+        
+        function showPage(pageId) {
+            if (!elements.pages[pageId]) return;
+            history.pushState({page: pageId}, `Shopping Diary - ${pageId}`, `#${pageId}`);
+            Object.values(elements.pages).forEach(p => p.classList.remove('active'));
+            elements.pages[pageId].classList.add('active');
+            state.currentPage = pageId;
+
+            if (pageId === 'shoppingList') renderShoppingListPage(); 
+            else if (pageId === 'dayShopping') renderDayShoppingPage();
+            else if (pageId === 'monthShopping') renderMonthShoppingPage();
+            else if (pageId === 'yearsShopping') renderYearsShoppingPage();
+            else if (pageId === 'settings') {
+                elements.settings.defaultCurrency.value = state.settings.currency;
+                elements.settings.language.value = state.settings.language;
+            }
+            
+            applyTranslations();
+            updateHtmlLang();
+        }
+
+        window.onpopstate = function(event) {
+            if (state.currentPage === 'home') {
+                if (backButtonPressedOnce) {
+                    navigator.app ? navigator.app.exitApp() : window.close();
+                } else {
+                    backButtonPressedOnce = true;
+                    elements.toast.classList.add('show');
+                    setTimeout(() => {
+                        backButtonPressedOnce = false;
+                        elements.toast.classList.remove('show');
+                    }, 2000);
+                    history.pushState(null, null, '#home');
+                }
+            } else if (!state.currentPage.startsWith('pin')) {
+                showPage('home');
+            } else {
+                 history.pushState(null, null, location.href);
+            }
+        };
+
+        function renderShoppingListPage() {
+            const list = elements.shopping.shoppingItemsList;
+            list.innerHTML = '';
+            
+            const isHidden = state.isAddItemFormHidden;
+            elements.shopping.addItemCard.classList.toggle('hidden', isHidden);
+            elements.shopping.toggleAddItemBtn.dataset.translate = isHidden ? 'show_form_btn' : 'hide_form_btn';
+            
+            list.classList.toggle('card-style', state.isAddItemFormHidden);
+            if (!state.isAddItemFormHidden) { list.style.marginTop = '20px'; }
+
+            if (state.shoppingItems.length === 0) {
+                list.innerHTML = `<div class="empty-state"><i>🛍️</i><p>${getTranslation('no_items_in_list')}</p></div>`;
+                elements.shopping.grandTotalContainer.style.display = 'none';
+            } else {
+                elements.shopping.grandTotalContainer.style.display = 'block';
+                state.shoppingItems.forEach((item, index) => { 
+                    const itemEl = document.createElement('div'); 
+                    itemEl.className = 'item'; 
+                    itemEl.innerHTML = `
+                        <div class="item-checkbox"><input type="checkbox" data-index="${index}" ${item.checked ? 'checked' : ''}></div>
+                        <div class="item-details">
+                            <div class="item-name">${item.name}</div>
+                            <div class="item-price">${util.formatCurrency(item.price, item.currency)}</div>
+                        </div>
+                        <div class="item-actions">
+                            <button class="icon-btn edit" data-index="${index}">✏️</button>
+                            <button class="icon-btn delete" data-index="${index}">🗑️</button>
+                        </div>`; 
+                    list.appendChild(itemEl); 
+                });
+                updateGrandTotal();
+            }
+        }
+
+        function renderDayShoppingPage() {
+            const container = elements.dayShopping.content; container.innerHTML = '';
+            const todayStr = util.ISODate(new Date());
+            const items = state.monthlyItems.filter(item => item.date === todayStr);
+            if (items.length === 0) { container.innerHTML = `<div class="empty-state"><i>☀️</i><p>${getTranslation('no_shopping_today')}</p></div>`; return; }
+            const total = items.reduce((sum, item) => sum + parseFloat(item.price), 0);
+            let itemsHtml = items.map(item => `<div class="data-item"><span class="data-item-name">${item.name}</span><span class="data-item-price">${util.formatCurrency(item.price, item.currency)}</span><button class="icon-btn delete delete-data-item" data-id="${item.id}">🗑️</button></div>`).join('');
+            container.innerHTML = `<div class="total-display-box"><div class="total-display-label">${getTranslation('todays_total_spending')}</div><div class="total-display-amount">${util.formatCurrency(total, state.settings.currency)}</div></div><div class="card">${itemsHtml}</div>`;
+        }
+        
+        function renderMonthShoppingPage() {
+            const container = elements.monthShopping.content; container.innerHTML = '';
+            const now = new Date(); const monthStartStr = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
+            const items = state.monthlyItems.filter(item => item.date && item.date.startsWith(monthStartStr));
+            
+            const total = items.reduce((sum, item) => sum + parseFloat(item.price), 0);
+            const dailyTotals = {};
+            items.forEach(item => { const day = new Date(item.date).getUTCDate(); dailyTotals[day] = (dailyTotals[day] || 0) + parseFloat(item.price); });
+
+            let chartHtml = `<div class="chart-container month-chart"><div class="chart-title">${getTranslation('daily_spending')}</div>`;
+            if(Object.keys(dailyTotals).length > 0) {
+                const maxValue = Math.max(...Object.values(dailyTotals), 1);
+                let colorIndex = 0;
+                 Object.keys(dailyTotals).sort((a,b) => a - b).forEach((day, index) => {
+                    const height = (dailyTotals[day] / maxValue) * 180;
+                    const barColor = CHART_COLORS[colorIndex % CHART_COLORS.length];
+                    const dayLabel = convertNumerals(day);
+                    chartHtml += `<div class="chart-bar-wrapper" style="width:25px; position:relative; animation-delay:${index*0.02}s;">
+                                    <div class="chart-bar" style="height: ${height}px; background-color: ${barColor};" data-value="${util.formatCurrency(dailyTotals[day], state.settings.currency)}"></div>
+                                    <div class="chart-label">${dayLabel}</div>
+                                  </div>`; 
+                    colorIndex++;
+                });
+            } else { chartHtml += `<div class="chart-placeholder">${getTranslation('no_data_month')}</div>`; }
+            chartHtml += '</div>';
+            
+            const monthIndex = now.getMonth();
+            const monthName = getTranslation('months')[monthIndex] || '';
+
+            let itemsHtml = items.sort((a,b) => new Date(b.date) - new Date(a.date)).map(item => `<div class="data-item"><div style="flex:1;"><div class="data-item-name">${item.name}</div><div style="font-size:12px;color:#888;">${new Date(item.date).toLocaleDateString()}</div></div><span class="data-item-price">${util.formatCurrency(item.price, item.currency)}</span><button class="icon-btn delete delete-data-item" data-id="${item.id}">🗑️</button></div>`).join('');
+            
+            if (items.length === 0) {
+                 container.innerHTML = `<div class="empty-state"><i>📅</i><p>${getTranslation('no_shopping_month')}</p></div>`;
+            } else {
+                container.innerHTML = `
+                    <div class="total-display-box">
+                        <div class="total-display-label">${monthName} ${getTranslation('month_total')}</div>
+                        <div class="total-display-amount">${util.formatCurrency(total, state.settings.currency)}</div>
+                    </div>
+                    ${chartHtml}
+                    <div class="data-list-container card">${itemsHtml}</div>
+                `;
+            }
+        }
+        
+        function renderYearsShoppingPage() {
+            const now = new Date();
+            const yearStartStr = now.getFullYear().toString();
+            
+            const getFilteredTotal = (filterFn) => state.monthlyItems.filter(filterFn).reduce((s, i) => s + parseFloat(i.price), 0);
+            
+            const totals = { 
+                [getTranslation('this_today')]: getFilteredTotal(i => i.date === util.ISODate(new Date())), 
+                [getTranslation('this_week')]: getFilteredTotal(i => i.date >= util.ISODate(new Date(new Date().setDate(new Date().getDate() - new Date().getDay())))), 
+                [getTranslation('this_month')]: getFilteredTotal(i => i.date && i.date.startsWith(`${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`)), 
+                [getTranslation('this_year')]: getFilteredTotal(i => i.date && i.date.startsWith(yearStartStr)) 
+            };
+            const statColors = ['#E0F7FA', '#E8F5E9', '#FFFDE7', '#FBE9E7'];
+            elements.yearsShopping.statsContainer.innerHTML = Object.entries(totals).map(([key, value], index) => `<div class="yearly-stat-box" style="background-color: ${statColors[index]}"><div class="stat-title">${key}</div><div class="stat-value">${util.formatCurrency(value, state.settings.currency)}</div></div>`).join('');
+            
+            const chartContainer = elements.yearsShopping.chartContainer; chartContainer.innerHTML = `<div class="chart-title">${getTranslation('monthly_spending_this_year')}</div>`;
+            const yearlyItems = state.monthlyItems.filter(i => i.date && i.date.startsWith(yearStartStr));
+            
+            if(yearlyItems.length === 0){ chartContainer.innerHTML += `<div class="chart-placeholder">${getTranslation('no_data_year')}</div>`; return; }
+            const monthlyData = Array(12).fill(0); yearlyItems.forEach(item => { monthlyData[new Date(item.date).getUTCMonth()] += parseFloat(item.price); });
+            const maxValue = Math.max(...monthlyData, 1);
+            const monthNames = getTranslation('months');
+            monthNames.forEach((name, i) => { 
+                const value = monthlyData[i];
+                const height = (value / maxValue) * 150;
+                const valueAttribute = value > 0 ? `data-value="${util.formatCurrency(value, state.settings.currency)}"` : '';
+                const barColor = CHART_COLORS[i % CHART_COLORS.length];
+                chartContainer.innerHTML += `
+                    <div class="chart-bar-wrapper" style="animation-delay:${i*0.05}s; width:7%; position:relative; min-height: 200px;">
+                        <div class="chart-bar" style="height: ${height}px; background-color: ${barColor};" ${valueAttribute}></div>
+                        <div class="chart-label">${name.substring(0,3)}</div>
+                    </div>`; 
+            });
+        }
+        function updateGrandTotal() { 
+            const checkedItems = state.shoppingItems.filter(i => i.checked); 
+            const total = checkedItems.reduce((s, i) => s + parseFloat(i.price), 0);
+            let totalString = parseFloat(total || 0).toFixed(2);
+            totalString = convertNumerals(totalString);
+            elements.shopping.grandTotalAmount.textContent = totalString;
+        }
+        function handleShoppingListClick(e) {
+            const t = e.target;
+            const i = t.closest('[data-index]')?.dataset.index;
+            if (i === undefined) return;
+            
+            if (t.matches('input[type="checkbox"]')) { state.shoppingItems[i].checked = t.checked; util.save(); updateGrandTotal(); }
+            else if (t.matches('.delete')) { showConfirmModal(getTranslation('delete_item_title'), getTranslation('delete_item_msg'), () => { state.shoppingItems.splice(i, 1); util.save(); renderShoppingListPage(); }); }
+            else if (t.matches('.edit')) { const n = prompt(getTranslation('enter_new_price'), state.shoppingItems[i].price); if (n !== null && !isNaN(n) && n.trim() !== "") { state.shoppingItems[i].price = parseFloat(n).toFixed(2); util.save(); renderShoppingListPage(); } }
+        }
+        function handleAddItem() {
+            const name = elements.shopping.itemName.value.trim(); const price = elements.shopping.itemPrice.value; if (!name || !price) { alert(getTranslation('enter_item_name_price')); return; }
+            state.shoppingItems.push({ id: Date.now().toString(), name, price: parseFloat(price).toFixed(2), currency: elements.shopping.itemCurrency.value, notes: elements.shopping.itemNotes.value.trim(), checked: false });
+            elements.shopping.itemName.value = ''; elements.shopping.itemPrice.value = ''; elements.shopping.itemNotes.value = ''; elements.shopping.itemName.focus();
+            util.save(); renderShoppingListPage();
+        }
+        function handleSaveItems() { 
+            const s = state.shoppingItems.filter(i => i.checked); 
+            if (s.length === 0) { alert(getTranslation('no_items_to_save')); return; } 
+            const t = util.ISODate(new Date()); 
+            state.monthlyItems.push(...s.map(i => ({...i, date: t }))); 
+            state.shoppingItems = state.shoppingItems.filter(i => !i.checked); 
+            util.save(); 
+            renderShoppingListPage(); 
+            alert(getTranslation('items_saved_to_records')); 
+        }
+        function handleClearAllItems() { if (state.shoppingItems.length === 0) return; showConfirmModal(getTranslation('clear_list_title'), getTranslation('clear_list_msg'), () => { state.shoppingItems = []; util.save(); renderShoppingListPage(); }); }
+        async function handleShare() { const d = { title: 'Shopping Diary App', text: 'Check out this cool Shopping Diary app to track your expenses!', url: window.location.href }; try { if (navigator.share) { await navigator.share(d); } else { prompt("Copy to share:", window.location.href); } } catch (err) { console.error(`Share failed: ${err}`); } }
+        function handlePin(action) { 
+            const pinErrorEl = elements.pin.pinError;
+            const pinEntryErrorEl = elements.pin.pinEntryError;
+            if (action === 'set') { 
+                const n = elements.pin.newPin.value, c = elements.pin.confirmPin.value; 
+                if (n.length !== 4 || !/^\d+$/.test(n)) { pinErrorEl.textContent = getTranslation('pin_4_digits'); pinErrorEl.style.display = 'block'; return; } 
+                if (n !== c) { pinErrorEl.textContent = getTranslation('pins_no_match'); pinErrorEl.style.display = 'block'; return; } 
+                localStorage.setItem('shoppingDiaryPin', util.simpleHash(n)); 
+                state.settings.currency = elements.pin.setupCurrency.value; 
+                state.settings.language = elements.pin.setupLanguage.value; 
+                util.save(); 
+                showPage('home'); 
+            } else if (action === 'enter') { 
+                if (localStorage.getItem('shoppingDiaryPin') === util.simpleHash(elements.pin.enteredPin.value)) { 
+                    util.load(); 
+                    showPage('home'); 
+                } else { 
+                    pinEntryErrorEl.textContent = getTranslation('incorrect_pin'); 
+                    pinEntryErrorEl.style.display = 'block'; 
+                } 
+            } else if (action === 'reset') { 
+                showConfirmModal(getTranslation('reset_pin_title'), getTranslation('reset_pin_msg'), () => { util.resetPin(); showPage('pinSetup'); }); 
+            } 
+        }
+        function handleCalculate() { const p = parseFloat(elements.calculator.originalPrice.value) || 0; const d = parseFloat(elements.calculator.discountPercent.value) || 0; const g = parseFloat(elements.calculator.gstPercent.value) || 0; const dA = p * (d / 100); const s = p - dA; const gA = s * (g / 100); const t = s + gA; const c = state.settings.currency; elements.calculator.calcOriginal.textContent = util.formatCurrency(p, c); elements.calculator.calcDiscount.textContent = `-${util.formatCurrency(dA, c)}`; elements.calculator.calcSubtotal.textContent = util.formatCurrency(s, c); elements.calculator.calcGst.textContent = `+${util.formatCurrency(gA, c)}`; elements.calculator.calcTotal.textContent = util.formatCurrency(t, c); elements.calculator.resultContainer.style.display = 'block'; }
+        function showConfirmModal(title, message, onConfirm) { elements.modals.modalTitle.textContent = title; elements.modals.modalMessage.textContent = message; elements.modals.modalConfirmBtn.onclick = () => { onConfirm(); hideConfirmModal(); }; elements.modals.confirmModal.style.display = 'flex'; }
+        function hideConfirmModal() { elements.modals.confirmModal.style.display = 'none'; }
+        function handleDeleteDataItem(id) { showConfirmModal(getTranslation('delete_item_title'), getTranslation('delete_item_msg'), () => { state.monthlyItems = state.monthlyItems.filter(i => i.id !== id); util.save(); if(state.currentPage === 'dayShopping') renderDayShoppingPage(); else if(state.currentPage === 'monthShopping') renderMonthShoppingPage(); else if(state.currentPage === 'yearsShopping') renderYearsShoppingPage(); }); }
+        
+        async function handleDownloadPdf() {
+            const chartContainer = elements.yearsShopping.chartContainer;
+            const doc = new jsPDF();
+            
+            doc.text("Yearly Shopping Report", 14, 16);
+            
+            try {
+                const canvas = await html2canvas(chartContainer);
+                const imgData = canvas.toDataURL('image/png');
+                const imgProps = doc.getImageProperties(imgData);
+                const pdfWidth = doc.internal.pageSize.getWidth() - 28;
+                const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+                doc.addImage(imgData, 'PNG', 14, 24, pdfWidth, pdfHeight);
+            } catch (e) {
+                console.error("Error generating chart image:", e);
+                doc.text("Could not generate chart image.", 14, 24);
+            }
+            
+            const now = new Date();
+            const yearStartStr = now.getFullYear().toString();
+            const yearlyItems = state.monthlyItems.filter(i => i.date && i.date.startsWith(yearStartStr));
+            const monthlyData = Array(12).fill(0);
+            yearlyItems.forEach(item => { monthlyData[new Date(item.date).getUTCMonth()] += parseFloat(item.price); });
+            
+            const tableData = getTranslation('months').map((month, i) => {
+                return [month, util.formatCurrency(monthlyData[i], state.settings.currency)];
+            });
+
+            doc.addPage();
+            doc.text("Monthly Spending Data", 14, 16);
+            doc.autoTable({
+                head: [['Month', 'Amount']],
+                body: tableData,
+                startY: 24
+            });
+
+            doc.save(`Shopping_Report_${yearStartStr}.pdf`);
+        }
+
+        function handleDownloadAllData() {
+            const dataToDownload = {
+                shoppingItems: state.shoppingItems,
+                monthlyItems: state.monthlyItems,
+                settings: state.settings
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToDownload, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "shopping_diary_data.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function init() {
+            const currencyOpts = Object.entries(CURRENCIES).map(([code, name]) => `<option value="${code}">${code} - ${name}</option>`).join('');
+            [elements.shopping.itemCurrency, elements.settings.defaultCurrency, elements.pin.setupCurrency].forEach(sel => sel.innerHTML = currencyOpts);
+
+            const langOpts = Object.entries(LANGUAGES).map(([code, name]) => `<option value="${code}">${name}</option>`).join('');
+            [elements.pin.setupLanguage, elements.settings.language].forEach(sel => sel.innerHTML = langOpts);
+            
+            util.load();
+            
+            [elements.shopping.itemCurrency, elements.settings.defaultCurrency, elements.pin.setupCurrency].forEach(sel => sel.value = state.settings.currency || 'INR');
+            [elements.pin.setupLanguage, elements.settings.language].forEach(sel => sel.value = state.settings.language || 'en');
+
+            if (!localStorage.getItem('shoppingDiaryPin')) { showPage('pinSetup'); } else { showPage('pinEntry'); }
+            
+            elements.shopping.shoppingItemsList.addEventListener('click', handleShoppingListClick);
+            document.body.addEventListener('click', e => {
+                const target = e.target;
+                const dataItemDelete = target.closest('.delete-data-item');
+
+                if (dataItemDelete) {
+                    handleDeleteDataItem(dataItemDelete.dataset.id);
+                    return;
+                }
+
+                const actionTarget = target.closest('[id]');
+                if (!actionTarget) return;
+
+                const id = actionTarget.id;
+                const actions = {
+                    'nav-home-from-settings': () => showPage('home'), 'nav-settings': () => showPage('settings'), 'nav-share': handleShare,
+                    'nav-shopping-list': () => showPage('shoppingList'), 'nav-day-shopping': () => showPage('dayShopping'),
+                    'nav-month-shopping': () => showPage('monthShopping'), 'nav-years-shopping': () => showPage('yearsShopping'),
+                    'set-pin-btn': () => handlePin('set'), 'enter-pin-btn': () => handlePin('enter'),
+                    'reset-pin-btn': () => handlePin('reset'), 'reset-pin-from-entry': () => handlePin('reset'),
+                    'add-item-btn': handleAddItem, 'save-items-btn': handleSaveItems, 'clear-all-btn': handleClearAllItems,
+                    'modal-cancel-btn': hideConfirmModal, 'calculate-btn': handleCalculate,
+                    'download-pdf-btn': handleDownloadPdf,
+                    'download-data-btn': handleDownloadAllData,
+                    'reset-data-btn': () => { showConfirmModal(getTranslation('reset_data_title'), getTranslation('reset_data_msg'), () => { util.resetData(); renderYearsShoppingPage(); }); },
+                    'toggle-add-item-btn': () => { state.isAddItemFormHidden = !state.isAddItemFormHidden; util.save(); renderShoppingListPage(); applyTranslations();}
+                };
+                if(actions[id]) actions[id]();
+            });
+            
+            elements.settings.defaultCurrency.addEventListener('change', (e) => {
+                state.settings.currency = e.target.value;
+                elements.shopping.itemCurrency.value = e.target.value;
+                util.save();
+                showPage(state.currentPage);
+            });
+
+            [elements.pin.setupLanguage, elements.settings.language].forEach(sel => {
+                sel.addEventListener('change', e => {
+                    const newLang = e.target.value;
+                    state.settings.language = newLang;
+                    
+                    const currencyMap = {
+                        'bn': 'BDT', 'hi': 'INR', 'ur': 'PKR',
+                        'fr': 'EUR', 'de': 'EUR', 'zh': 'CNY', 'es': 'MXN'
+                    };
+
+                    if (currencyMap[newLang]) {
+                        const newCurrency = currencyMap[newLang];
+                        elements.pin.setupCurrency.value = newCurrency;
+                        elements.settings.defaultCurrency.value = newCurrency;
+                        state.settings.currency = newCurrency;
+                    }
+                    
+                    util.save();
+                    showPage(state.currentPage);
+                });
+            });
+        }
+        init();
+    </script>
+</body>
+</html>
